@@ -2,8 +2,9 @@
 
 module FP.List where
 
-open import TypeTheory.Universes using (Type; 𝑢)
-open import HoTT.Identity-Types using (refl; _≡_; ≡-sym)
+open import TypeTheory.Universes using (Type; 𝑢; 𝑤)
+open import HoTT.Identity-Types using (refl; _≡_; ≡-sym; ap; _∙_)
+open import HoTT.Homotopy using (_~_)
 open import TypeTheory.SimpleTypes using (id; _compose_)
 
 data List (X : Type 𝑢) : Type 𝑢 where
@@ -46,6 +47,87 @@ map-List f (x cons xs) = (f x) cons map-List f xs
 flatMap-List : {A B : Type 𝑢} -> (A -> List B) -> List A -> List B
 flatMap-List f []          = []
 flatMap-List f (x cons xs) = (f x) concat (flatMap-List f xs)
+
+-- Dependent fold / induction
+
+List-induction :
+  {A : Type 𝑢}
+  (P : List A -> Type 𝑤)
+  -> P []
+  -> ((x : A) (xs : List A) ->
+      P xs -> P (x cons xs))
+  -> (xs : List A) -> P xs
+List-induction P onNil onCons [] =
+  onNil
+List-induction P onNil onCons (x cons xs) =
+  onCons x xs
+    (List-induction P onNil onCons xs)
+
+-- Paramorphism: the cons case receives both original sublist
+-- and their recursively computed results.
+
+List-para :
+  {A : Type 𝑢} {B : Type 𝑤}
+  -> B
+  -> (A -> List A -> B -> B)
+  -> List A -> B
+List-para {u} {w} {A} {B} onNil onCons =
+  List-induction
+    (\ _ -> B)
+    onNil
+    onCons
+
+-- Catamorphism / fold
+
+List-fold :
+  {A : Type 𝑢} {B : Type 𝑤}
+  -> B
+  -> (A -> B -> B)
+  -> List A -> B
+List-fold onNil onCons =
+  List-para onNil
+    (\ x _ result -> onCons x result)
+
+-- β-laws
+
+List-fold-nil :
+  {A : Type 𝑢} {B : Type 𝑤}
+  (onNil : B)
+  (onCons : A -> B -> B)
+  -> List-fold onNil onCons []
+   ≡ onNil
+List-fold-nil onNil onCons =
+  refl onNil
+
+List-fold-cons :
+  {A : Type 𝑢} {B : Type 𝑤}
+  (onNil : B)
+  (onCons : A -> B -> B)
+  (x : A) (xs : List A)
+  -> List-fold onNil onCons (x cons xs)
+   ≡ onCons x (List-fold onNil onCons xs)
+List-fold-cons onNil onCons x xs =
+  refl (onCons x (List-fold onNil onCons xs))
+
+-- η/uniqueness:
+-- every function satisfying the algebra equations is pointwise
+-- equal to the fold.
+
+List-fold-unique :
+  {A : Type 𝑢} {B : Type 𝑤}
+  (onNil : B)
+  (onCons : A -> B -> B)
+  (h : List A -> B)
+  -> h [] ≡ onNil
+  -> ((x : A) (xs : List A) ->
+      h (x cons xs) ≡ onCons x (h xs))
+  -> h ~ List-fold onNil onCons
+List-fold-unique onNil onCons h h-nil h-cons [] =
+  h-nil
+List-fold-unique onNil onCons h h-nil h-cons (x cons xs) =
+  h-cons x xs ∙
+  ap (onCons x)
+    (List-fold-unique onNil onCons h h-nil h-cons xs)
 
 -- concat properties
 
