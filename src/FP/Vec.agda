@@ -138,6 +138,6 @@ vMap-compose : (n : Nat) -> {A B C : Type 𝑢}
             -> (g : B -> C)
             -> (fa : Vec A n)
             -> vMap (g compose f) fa ≡ vMap g (vMap f fa)
-vMap-compose zeri     f g []           = refl []
+vMap-compose zero     f g []           = refl []
 vMap-compose (succ n) f g (x vcons xs)
   rewrite vMap-compose n f g xs = refl (g (f x) vcons vMap g (vMap f xs))
