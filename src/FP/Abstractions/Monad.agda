@@ -1,62 +1,87 @@
 {-# OPTIONS --without-K --exact-split --safe --no-unicode #-}
 
---https://github.com/pigworker/CS410-16/blob/master/lectures/CS410-Functor.agda
-
 module FP.Abstractions.Monad where
 
 open import TypeTheory.Universes using (Type; 𝑢; usuc; Universe)
-open import TypeTheory.SimpleTypes using (OneL; <>; unit; id; _compose_)
 open import HoTT.Identity-Types using (refl; _≡_)
-open import FP.Maybe using (Maybe; Just; flatMap-Maybe;
-  maybe-flatMap-just-f; maybe-flatMap-f-just; maybe-flatMap-compose)
-open import FP.List using (List; []; _cons_; map-List ; map-id; map-compose; list; flatMap-List)
-open import TypeTheory.Sum using (_+_)
+open import TypeTheory.SimpleTypes using (id ; id')
+open import FP.Abstractions.Applicative using (Applicative)
+open import FP.Abstractions.Functor using (Functor)
 
-record Monad (F : Type 𝑢 -> Type 𝑢) : Type (usuc 𝑢) where
+record Monad (F : Type 𝑢 -> Type 𝑢)  : Type (usuc 𝑢) where
   field
+    {{ applicative }} : Applicative F
     -- operations
-    return : forall {A : Type 𝑢} -> A -> F A
     _>>=_  : forall {A B : Type 𝑢} -> F A -> (A -> F B) -> F B
+  return = Applicative.pure applicative
+  field
     -- laws
-    return-flatmap : forall {A B : Type 𝑢}
+    return-flatmap : forall {A B : Type 𝑢} -- left identity
            -> (a : A)
            -> (f : A -> F B)
            -> return a >>= f ≡ f a
-    flatmap-return : forall {A : Type 𝑢}
+    flatmap-return : forall {A : Type 𝑢}  -- right identity
            -> (fa : F A)
            -> fa >>= return ≡ fa
-    flatmap-compose : forall {A B C : Type 𝑢}
+    flatmap-compose : forall {A B C : Type 𝑢} -- associativity
            -> (f : A -> F B)
            -> (g : B -> F C)
            -> (fa : F A)
-           -> (fa >>= f) >>= g ≡ fa >>= (\ x -> f x >>= g)
+           -> fa >>= (\ x -> f x >>= g) ≡ (fa >>= f) >>= g
+    -- laws coherence with Applicative
+    ap-bind : forall {A B : Type 𝑢}
+           -> (mf : F (A -> B))
+           -> (ma : F A)
+           -> Applicative._<*>_ applicative mf ma
+              ≡
+              mf >>= (\ f ->
+                ma >>= (\ a ->
+                  return (f a)))
   -- derived operations
-  _>=>_ : {A B C : Type 𝑢} -> (B -> F C) -> (A -> F B) -> (A -> F C)
-  (f >=> g) a = g a >>= f
+  infixl 1 _>>=_ _>>_
+  infixr 1 _=<<_
+  infixr 1 _>=>_ _<=<_
 
-MonadMaybe : Monad {𝑢} Maybe
-MonadMaybe = record
-  { return = Just
-  ; _>>=_ = flatMap-Maybe
-  ; return-flatmap = maybe-flatMap-just-f
-  ; flatmap-return = maybe-flatMap-f-just
-  ; flatmap-compose = maybe-flatMap-compose
-  }
+  join : forall {A : Type 𝑢}
+       -> F (F A)
+       -> F A
+  join mma = mma >>= id
 
-MonadList : Monad {𝑢} List
-MonadList = record
-  { return = list
-  ; _>>=_ = \ xs f -> flatMap-List f xs
-  ; return-flatmap = {!   !}
-  ; flatmap-return = {!   !}
-  ; flatmap-compose = {!   !}
-  }
+  _=<<_ : forall {A B : Type 𝑢}
+        -> (A -> F B) -> F A -> F B
+  f =<< ma = ma >>= f
 
-MonadEither : (E : Type 𝑢) -> Monad {𝑢} (\ A -> E + A)
-MonadEither E = record
-  { return = {!   !}
-  ; _>>=_ = {!   !}
-  ; return-flatmap = {!   !}
-  ; flatmap-return = {!   !}
-  ; flatmap-compose = {!   !}
-  }
+  _>>_ : forall {A B : Type 𝑢}
+       -> F A -> F B -> F B
+  ma >> mb = ma >>= (\ _ -> mb)
+
+  _>=>_ : {A B C : Type 𝑢} -> (A -> F B) -> (B -> F C)
+       -> (A -> F C)
+  (f >=> g) a = f a >>= g
+
+  _<=<_ : forall {A B C : Type 𝑢}
+        -> (B -> F C) -> (A -> F B)
+        -> A -> F C
+  (g <=< f) a = f a >>= g
+
+  apM : forall {A B : Type 𝑢}
+      -> F (A -> B)
+      -> F A -> F B
+  apM mf ma =
+    mf >>= (\ f ->
+      ma >>= (\ a ->
+        return (f a)))
+
+  liftM : forall {A B : Type 𝑢}
+        -> (A -> B)
+        -> F A -> F B
+  liftM f ma = ma >>= (\ a -> return (f a))
+
+  liftM2 : forall {A B C : Type 𝑢}
+         -> (A -> B -> C)
+         -> F A -> F B -> F C
+  liftM2 f ma mb =
+    ma >>= (\ a ->
+      mb >>= (\ b ->
+        return (f a b)))
+
