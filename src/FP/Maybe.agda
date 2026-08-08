@@ -5,6 +5,9 @@ module FP.Maybe where
 open import TypeTheory.Universes using (Type; 𝑢)
 open import TypeTheory.SimpleTypes using (id; _compose_)
 open import HoTT.Identity-Types using (_≡_; refl)
+open import HoTT.Isomorphism using (_≅_; Isomorphism; is-bijection; Inverse)
+open import HoTT.Homotopy using (_~_)
+open import TypeTheory.Product using (_×_; _,,_)
 
 data Maybe (A : Type 𝑢) : Type 𝑢 where
   Just : (x : A) -> Maybe A
@@ -23,6 +26,56 @@ flatMap-Maybe None     f = None
 ap-Maybe : {A B : Type 𝑢} -> Maybe (A -> B) -> Maybe A -> Maybe B
 ap-Maybe (Just f) fa = map-Maybe f fa
 ap-Maybe None fa     = None
+
+-- dependent fold / induction
+
+Maybe-elim :
+  {A : Type 𝑢}
+  (P : Maybe A -> Type 𝑤)
+  -> P None
+  -> ((a : A) -> P (Just a))
+  -> (m : Maybe A) -> P m
+Maybe-elim P onNone onJust None = onNone
+Maybe-elim P onNone onJust (Just a) = onJust a
+
+-- universal property: (Maybe A → B) ≃ B × (A → B)
+Maybe-rec : {A : Type 𝑢} {B : Type 𝑤}
+  -> B -> (A -> B)
+  -> Maybe A -> B
+Maybe-rec onNone onJust = Maybe-elim (\ _ -> B) onNone onJust
+
+Maybe-η : {A : Type 𝑢} {B : Type 𝑤} (h : Maybe A -> B)
+  -> Maybe-rec (h None) (\ a -> h (Just a)) ~ h
+Maybe-η h None = refl (h None)
+Maybe-η h (Just a) = refl (h (Just a))
+
+-- mapping-space universal property is:
+-- (Maybe A → B) ≃ B × (A → B)
+
+Maybe-observe : {A : Type 𝑢} {B : Type 𝑤}
+  -> (Maybe A -> B)
+  -> B × (A -> B)
+Maybe-observe h = h None ,, (\ a -> h (Just a))
+
+Maybe-build : {A : Type 𝑢} {B : Type 𝑤}
+  -> B × (A -> B)
+  -> Maybe A -> B
+Maybe-build (onNone ,, onJust) = Maybe-rec onNone onJust
+
+Maybe-build-observe :
+  {A : Type 𝑢} {B : Type 𝑤}
+  (h : Maybe A -> B)
+  -> Maybe-build (Maybe-observe h) ~ h
+Maybe-build-observe = Maybe-η
+
+Maybe-observe-build : {A : Type 𝑢} {B : Type 𝑤}
+  (cases : B × (A -> B))
+  -> Maybe-observe (Maybe-build cases) ≡ cases
+Maybe-observe-build (onNone ,, onJust) = refl (onNone ,, onJust)
+
+Maybe-universal : {A : Type 𝑢} {B : Type 𝑤}
+  -> (Maybe A -> B) ≅ (B × (A -> B))
+Maybe-universal = Isomorphism Maybe-observe (Inverse Maybe-build Maybe-build-observe Maybe-observe-build)
 
 -- propos of map
 
@@ -97,4 +150,3 @@ maybe-ap-bind : forall {A B : Type 𝑢}
 maybe-ap-bind None     ma       = refl None
 maybe-ap-bind (Just f) None     = refl None
 maybe-ap-bind (Just f) (Just a) = refl (Just (f a))
-
