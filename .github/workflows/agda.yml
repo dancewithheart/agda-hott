@@ -33,9 +33,9 @@ jobs:
       - run: agda FP/SimplifiedCategories/MonoidalCategory.agda
         working-directory: src
 
-      - run: agda src/FP/Id/Instances.agda
+      - run: agda FP/Id/Instances.agda
         working-directory: src
-      - run: agda src/FP/Maybe/Instances.agda
+      - run: agda FP/Maybe/Instances.agda
         working-directory: src
       - run: agda FP/List.agda
         working-directory: src
